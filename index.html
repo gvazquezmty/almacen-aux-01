@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Buscador de Refacciones | Sistema de Almacén</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f7f6; margin: 0; padding: 20px; color: #333; }
+        .search-container { max-width: 700px; margin: 40px auto; background: #fff; padding: 30px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+        h1 { color: #2c3e50; font-size: 24px; margin-bottom: 10px; }
+        .input-group { display: flex; gap: 10px; margin-bottom: 25px; }
+        input[type="text"] { flex-grow: 1; padding: 12px 15px; border: 2px solid #ddd; border-radius: 8px; font-size: 16px; outline: none; transition: border-color 0.3s; }
+        input[type="text"]:focus { border-color: #3498db; }
+        button { background-color: #3498db; color: white; border: none; padding: 12px 25px; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 16px; transition: background 0.3s; }
+        button:hover { background-color: #2980b9; }
+        .result-item { background: #fff; border-left: 5px solid #3498db; margin-bottom: 15px; padding: 15px; border-radius: 0 8px 8px 0; box-shadow: 0 2px 5px rgba(0,0,0,0.05); display: flex; justify-content: space-between; align-items: center; }
+        .result-info h3 { margin: 0 0 5px 0; font-size: 18px; color: #2c3e50; }
+        .badge { background: #ecf0f1; padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: bold; color: #7f8c8d; }
+        .view-link { text-decoration: none; color: #3498db; font-weight: bold; border: 1px solid #3498db; padding: 8px 15px; border-radius: 5px; transition: 0.3s; }
+        .view-link:hover { background: #3498db; color: white; }
+        .no-results { color: #e74c3c; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div class="search-container">
+        <h1>🔍 Buscador de Refacciones</h1>
+        <p>Consulta la disponibilidad y ubicación en las plantas REGIO, CATRINSA y CALCASA.</p>
+        
+        <div class="input-group">
+            <input type="text" id="termino" placeholder="Escribe el nombre de la refacción (ej. Gato, Criba)...">
+            <button onclick="ejecutarBusqueda()">Buscar</button>
+        </div>
+
+        <div id="contenedor-resultados"></div>
+    </div>
+
+    <script>
+        // ID de tu hoja de cálculo vinculada
+        const sheetId = '1oCjMXK0QqW5IN1oFHjstWV0kKL2o-0JoBt9NdbSJgJI';
+        const csvUrl = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:csv`;
+
+        async function ejecutarBusqueda() {
+            const query = document.getElementById('termino').value.toLowerCase().trim();
+            const resultadosDiv = document.getElementById('contenedor-resultados');
+            
+            if (query === "") {
+                resultadosDiv.innerHTML = "<p class='no-results'>Por favor, escribe algo para buscar.</p>";
+                return;
+            }
+
+            resultadosDiv.innerHTML = "<p>Buscando en la base de datos...</p>";
+
+            try {
+                const response = await fetch(csvUrl);
+                const data = await response.text();
+                const filas = data.split('\n').slice(1); // Omitimos el encabezado
+
+                const encontrados = filas.filter(linea => {
+                    const columnas = linea.split(',').map(c => c.replace(/"/g, ''));
+                    // Buscamos en la Descripción (Columna D / índice 3)
+                    return columnas[3] && columnas[3].toLowerCase().includes(query);
+                });
+
+                if (encontrados.length > 0) {
+                    resultadosDiv.innerHTML = "";
+                    encontrados.forEach(linea => {
+                        const col = linea.split(',').map(c => c.replace(/"/g, ''));
+                        const id = col[6]; // ID_Generado
+                        const desc = col[3]; // Descripción
+                        const planta = col[2]; // Planta
+
+                        resultadosDiv.innerHTML += `
+                            <div class="result-item">
+                                <div class="result-info">
+                                    <h3>${desc}</h3>
+                                    <span class="badge">${id}</span> | <strong>Planta:</strong> ${planta}
+                                </div>
+                                <a href="index.html?id=${id}" class="view-link">Ver Detalles</a>
+                            </div>
+                        `;
+                    });
+                } else {
+                    resultadosDiv.innerHTML = "<p class='no-results'>❌ No se encontraron coincidencias para '" + query + "'.</p>";
+                }
+            } catch (error) {
+                resultadosDiv.innerHTML = "<p class='no-results'>Error al conectar con la base de datos. Verifica que la hoja esté publicada.</p>";
+            }
+        }
+    </script>
+</body>
+</html>
